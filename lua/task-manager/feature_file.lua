@@ -59,6 +59,19 @@ function M.base_dir(bufnr)
   return vim.fs.dirname(name)
 end
 
+---If `dir` is itself a features directory (ends in `/<features_dir>`),
+---return its parent plan directory; otherwise nil.
+---@param dir string
+---@return string|nil
+function M.plan_dir_of_features_dir(dir)
+  local suffix = "/" .. config.options.features_dir:gsub("/+$", "")
+  dir = dir:gsub("/+$", "")
+  if vim.endswith(dir, suffix) then
+    return dir:sub(1, #dir - #suffix)
+  end
+  return nil
+end
+
 ---Fallback base directory: the directory of config.spec under cwd.
 ---@return string
 local function spec_dir()
@@ -196,6 +209,9 @@ end
 ---Add a feature backed by its own file.
 ---Inserts the feature header (via the inline add) plus a link line into
 ---`bufnr`, then creates `<dir>/<features_dir>/<N>-<slug>.md`.
+---When `bufnr` is itself a feature file (lives in `<plan>/<features_dir>/`),
+---the new file is created alongside it rather than in a nested
+---`<features_dir>/<features_dir>/`, and the link is relative to that buffer.
 ---@param bufnr integer
 ---@param lnum  integer  cursor line
 ---@param name  string
@@ -203,14 +219,25 @@ end
 ---@return integer, string  header line in bufnr, absolute path of the new file
 function M.add_feature(bufnr, lnum, name, dir)
   local add = require("task-manager.add")
-  dir = dir or M.base_dir(bufnr) or spec_dir()
+  local in_features_dir = false
+  if not dir then
+    local buf_dir = M.base_dir(bufnr)
+    local plan = buf_dir and M.plan_dir_of_features_dir(buf_dir)
+    if plan then
+      dir, in_features_dir = plan, true
+    else
+      dir = buf_dir or spec_dir()
+    end
+  end
 
   local insert_at = add.add_feature(bufnr, lnum, name)
   local fn   = parser.parse_line(utils.get_line(bufnr, insert_at)).fn
   local rel  = M.rel_path(fn, M.slugify(name))
   local path = dir .. "/" .. rel
+  -- Link relative to the buffer it is inserted into.
+  local link_rel = in_features_dir and vim.fs.basename(rel) or rel
 
-  vim.api.nvim_buf_set_lines(bufnr, insert_at, insert_at, false, { M.link_line(rel) })
+  vim.api.nvim_buf_set_lines(bufnr, insert_at, insert_at, false, { M.link_line(link_rel) })
 
   if not exists(path) then
     vim.fn.mkdir(vim.fs.dirname(path), "p")

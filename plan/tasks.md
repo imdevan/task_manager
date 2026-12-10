@@ -82,7 +82,10 @@ moving a feature may now change the name of files and propagate through the feat
   - [x] 3.4.4 skip with warning if target exists or file buffer has unsaved changes
   - [x] 3.4.5 tests in `tests/feature_file_spec.lua`
   - [x] 3.4.6 document in README
-- [ ] 3.5 fix: when adding a feature from another feature file the new feature should be created inthe same directory (do not nest plan/features/features)
+- [x] 3.5 fix: when adding a feature from another feature file the new feature should be created inthe same directory (do not nest plan/features/features)
+  - [x] 3.5.1 `add_feature` detects when the buffer lives in `<plan>/<features_dir>/` and uses the plan dir as base (also works for nested `features_dir` like `docs/features`)
+  - [x] 3.5.2 link line inserted into the feature file is relative to it (`[N-slug.md](N-slug.md)`)
+  - [x] 3.5.3 tests in `tests/feature_file_spec.lua`
 - [ ] 3.6 refactor remaining commands to the feature-file paradigm
   - [ ] 3.6.1 TaskRemoveFeature deletes (or archives) the referenced feature file (currently left orphaned)
   - [ ] 3.6.2 TaskKick of a file-backed feature moves/copies its file contents to kicked
