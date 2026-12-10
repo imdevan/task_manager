@@ -82,13 +82,14 @@ moving a feature may now change the name of files and propagate through the feat
   - [x] 3.4.4 skip with warning if target exists or file buffer has unsaved changes
   - [x] 3.4.5 tests in `tests/feature_file_spec.lua`
   - [x] 3.4.6 document in README
-- [ ] 3.5 refactor remaining commands to the feature-file paradigm
-  - [ ] 3.5.1 TaskRemoveFeature deletes (or archives) the referenced feature file (currently left orphaned)
-  - [ ] 3.5.2 TaskKick of a file-backed feature moves/copies its file contents to kicked
-  - [ ] 3.5.3 TaskEjectFeature on a file-backed feature: decide whether to inline file contents
-  - [ ] 3.5.4 TaskChangeToFeature / AddOrChange feature optionally create a feature file
-  - [ ] 3.5.5 TaskAddTask / TaskAddSubtask from tasks.md add into the referenced feature file
-  - [ ] 3.5.6 renaming a feature header re-slugs its file name (currently only the number is synced)
-  - [ ] 3.5.7 navigation / show remaining / statusline aggregate tasks across feature files
-  - [ ] 3.5.8 TaskAddFeature invoked from inside a feature file targets the spec file
-  - [ ] 3.5.9 command to convert an existing inline feature into a feature file
+- [ ] 3.5 fix: when adding a feature from another feature file the new feature should be created inthe same directory (do not nest plan/features/features)
+- [ ] 3.6 refactor remaining commands to the feature-file paradigm
+  - [ ] 3.6.1 TaskRemoveFeature deletes (or archives) the referenced feature file (currently left orphaned)
+  - [ ] 3.6.2 TaskKick of a file-backed feature moves/copies its file contents to kicked
+  - [ ] 3.6.3 TaskEjectFeature on a file-backed feature: decide whether to inline file contents
+  - [ ] 3.6.4 TaskChangeToFeature / AddOrChange feature optionally create a feature file
+  - [ ] 3.6.5 TaskAddTask / TaskAddSubtask from tasks.md add into the referenced feature file
+  - [ ] 3.6.6 renaming a feature header re-slugs its file name (currently only the number is synced)
+  - [ ] 3.6.7 navigation / show remaining / statusline aggregate tasks across feature files
+  - [ ] 3.6.8 TaskAddFeature invoked from inside a feature file targets the spec file
+  - [ ] 3.6.9 command to convert an existing inline feature into a feature file
