@@ -9,6 +9,8 @@ local M = {}
 ---@field zero_index   boolean  start feature/task/subtask numbering at 0 instead of 1
 ---@field kicked       string   file name (relative to project root) for kicked items; .md extension assumed if omitted
 ---@field spec         string   path to the spec file or directory (relative to project root); defaults to "plan/tasks.md"
+---@field feature_files boolean TaskAddFeature creates a separate file per feature (false = inline)
+---@field features_dir  string  directory for feature files, relative to the spec file's directory
 
 ---@class TaskManagerTokens
 ---@field feature string  template for feature header lines; use {feature} and {name}
@@ -53,6 +55,8 @@ M.defaults = {
   zero_index   = false,
   kicked       = "kicked",
   spec          = "plan/tasks.md",
+  feature_files = true,
+  features_dir  = "features",
 }
 
 ---@type TaskManagerConfig

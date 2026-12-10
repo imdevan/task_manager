@@ -47,3 +47,48 @@ should be:
 - [ ] 5.3 foo
   - [ ] 5.3.1 foo
 ```
+
+## Feature 3: Add feature file
+
+
+refactor: features are now saved in seperate files by default 
+
+move = currently TaskAddFeature implementation to TaskAddInlineFeature
+
+New TaskAddFeature:
+add feature file in plan/features/
+should create file in plan/features/#-feature-name.md
+with a reference in tasks.md
+replace M-B default command with this one. 
+move what is currently M-B command default keybind to C-M-B 
+refactor other taskmanager commands to use this new paradigm. 
+
+moving a feature may now change the name of files and propagate through the features folder etc.
+
+- [x] 3.1 move current TaskAddFeature implementation to TaskAddInlineFeature
+- [x] 3.2 new TaskAddFeature creates a feature file
+  - [x] 3.2.1 creates `plan/features/<N>-<slug>.md` (dir relative to spec file, configurable via `features_dir`)
+  - [x] 3.2.2 inserts feature header + `[N-slug.md](features/N-slug.md)` reference line in tasks.md
+  - [x] 3.2.3 opens the new feature file after creating it
+  - [x] 3.2.4 `feature_files = false` makes TaskAddFeature fall back to inline
+- [x] 3.3 keymaps
+  - [x] 3.3.1 `<M-S-b>` → TaskAddFeature (file)
+  - [x] 3.3.2 old `<M-S-b>` (TaskAddOrChange feature) moved to `<C-M-S-b>`
+  - [x] 3.3.3 `<leader>taF` → TaskAddInlineFeature
+- [x] 3.4 propagate renumbering to feature files
+  - [x] 3.4.1 renumber / push_down / push_up sync file names when feature numbers change (covers add, remove, move, sort, renumber)
+  - [x] 3.4.2 two-phase rename so swapped features don't collide
+  - [x] 3.4.3 rewrite feature/task/subtask numbers inside renamed files
+  - [x] 3.4.4 skip with warning if target exists or file buffer has unsaved changes
+  - [x] 3.4.5 tests in `tests/feature_file_spec.lua`
+  - [x] 3.4.6 document in README
+- [ ] 3.5 refactor remaining commands to the feature-file paradigm
+  - [ ] 3.5.1 TaskRemoveFeature deletes (or archives) the referenced feature file (currently left orphaned)
+  - [ ] 3.5.2 TaskKick of a file-backed feature moves/copies its file contents to kicked
+  - [ ] 3.5.3 TaskEjectFeature on a file-backed feature: decide whether to inline file contents
+  - [ ] 3.5.4 TaskChangeToFeature / AddOrChange feature optionally create a feature file
+  - [ ] 3.5.5 TaskAddTask / TaskAddSubtask from tasks.md add into the referenced feature file
+  - [ ] 3.5.6 renaming a feature header re-slugs its file name (currently only the number is synced)
+  - [ ] 3.5.7 navigation / show remaining / statusline aggregate tasks across feature files
+  - [ ] 3.5.8 TaskAddFeature invoked from inside a feature file targets the spec file
+  - [ ] 3.5.9 command to convert an existing inline feature into a feature file

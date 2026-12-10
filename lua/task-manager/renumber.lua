@@ -46,9 +46,26 @@ local function rewrite(bufnr, lnum, token, fn, tn, sn)
     indent .. utils.format_fts(tmpl, fn, tn, sn, named.name or "", checkbox))
 end
 
+---Rename / renumber feature files referenced from `bufnr` so they match the
+---buffer's feature numbers (see feature_file.lua).
+---@param bufnr integer
+local function sync_files(bufnr)
+  require("task-manager.feature_file").sync(bufnr)
+end
+
 -- ---------------------------------------------------------------------------
 -- Public API
 -- ---------------------------------------------------------------------------
+
+---Set the feature number of every fts token in `bufnr` to `fn`, keeping task
+---and subtask numbers.  Used to renumber a feature file's contents.
+---@param bufnr integer
+---@param fn    integer
+function M.set_feature_number(bufnr, fn)
+  for _, t in ipairs(parser.build_index(bufnr)) do
+    rewrite(bufnr, t.lnum, t, fn, t.tn, t.sn)
+  end
+end
 
 ---Push-down: increment numbering of all fts tokens at or below `lnum` that
 ---are affected by inserting one entry of `insert_type` at `lnum`.
@@ -83,6 +100,7 @@ function M.push_down(bufnr, lnum, insert_type, ref_fn, ref_tn)
 
     ::continue::
   end
+  if insert_type == "feature" then sync_files(bufnr) end
 end
 
 ---Push-up: decrement numbering of all fts tokens below `lnum` that are
@@ -113,6 +131,7 @@ function M.push_up(bufnr, lnum, remove_type, ref_fn, ref_tn)
 
     ::continue::
   end
+  if remove_type == "feature" then sync_files(bufnr) end
 end
 
 ---Full renumber pass: resequence every fts token in the buffer from scratch.
@@ -148,6 +167,7 @@ function M.renumber(bufnr)
       rewrite(bufnr, t.lnum, t, cur_fn, cur_tn, sub_seq)
     end
   end
+  sync_files(bufnr)
 end
 
 ---Renumber the current buffer in place, auto-detecting zero-index from the
@@ -190,6 +210,7 @@ function M.renumber_cursor()
       rewrite(bufnr, t.lnum, t, cur_fn, cur_tn, sub_seq)
     end
   end
+  sync_files(bufnr)
 end
 
 return M

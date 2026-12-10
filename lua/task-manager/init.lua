@@ -10,8 +10,12 @@ function M.setup(opts)
   end, { desc = "Toggle task/subtask checkbox on the current line" })
 
   vim.api.nvim_create_user_command("TaskAddFeature", function()
+    require("task-manager.feature_file").add_feature_cursor()
+  end, { desc = "Prompt for a name and add a feature backed by its own file in features_dir" })
+
+  vim.api.nvim_create_user_command("TaskAddInlineFeature", function()
     require("task-manager.add").add_feature_cursor()
-  end, { desc = "Prompt for a name and insert a new feature at the cursor line" })
+  end, { desc = "Prompt for a name and insert a new inline feature at the cursor line" })
 
   vim.api.nvim_create_user_command("TaskAddTask", function()
     require("task-manager.add").add_task_cursor()
@@ -159,7 +163,8 @@ function M.setup(opts)
     end
 
     map("<leader>tt", "TaskToggleCheckbox", "Toggle checkbox")
-    map("<leader>taf", "TaskAddFeature", "Add feature")
+    map("<leader>taf", "TaskAddFeature", "Add feature (file)")
+    map("<leader>taF", "TaskAddInlineFeature", "Add feature (inline)")
     map("<leader>tat", "TaskAddTask", "Add task")
     map("<leader>tas", "TaskAddSubtask", "Add subtask")
     map("<leader>trf", "TaskRemoveFeature", "Remove feature")
@@ -192,7 +197,8 @@ function M.setup(opts)
     vim.keymap.set("n", "<C-t>", "<cmd>TaskOpenSpec<cr>", { desc = "Open spec file" })
 
     -- Ctrl+Shift+<key>; requires a terminal that reports extended keys
-    vim.keymap.set({ "n", "i" }, "<M-S-b>", "<cmd>TaskAddOrChange feature<cr>", { desc = "Add or change to feature" })
+    vim.keymap.set({ "n", "i" }, "<M-S-b>", "<cmd>TaskAddFeature<cr>", { desc = "Add feature (file)" })
+    vim.keymap.set({ "n", "i" }, "<C-M-S-b>", "<cmd>TaskAddOrChange feature<cr>", { desc = "Add or change to feature (inline)" })
     vim.keymap.set({ "n", "i" }, "<M-S-n>", "<cmd>TaskAddOrChange task<cr>", { desc = "Add or change to task" })
     vim.keymap.set({ "n", "i" }, "<M-S-m>", "<cmd>TaskAddOrChange subtask<cr>", { desc = "Add or change to subtask" })
 

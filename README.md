@@ -54,6 +54,8 @@ just test
     zero_index   = false,
     kicked       = "kicked",
     spec          = "plan/tasks.md",
+    feature_files = true,
+    features_dir  = "features",
   },
 }
 ```
@@ -87,6 +89,22 @@ File name (relative to the project root) for items moved by the kick command. If
 
 Path to the PRD (product requirements document) file or directory, relative to the project root. Can point to a specific file or a directory. Defaults to `"plan/tasks.md"`.
 
+### `feature_files` / `features_dir`
+
+When `feature_files` is `true` (default), `TaskAddFeature` stores each new feature in its own file at
+`<spec dir>/<features_dir>/<N>-<slug>.md` (e.g. `plan/features/3-add-feature-file.md`) and adds a
+reference line beneath the feature header in the spec:
+
+```
+## Feature 3: Add feature file
+[3-add-feature-file.md](features/3-add-feature-file.md)
+```
+
+Whenever features are renumbered (add, remove, move, sort, renumber), the referenced files are renamed
+to match and the feature numbers inside them are rewritten. Files with unsaved changes in an open
+buffer, or whose new name is already taken, are skipped with a warning. Set `feature_files = false`
+to make `TaskAddFeature` behave like `TaskAddInlineFeature`.
+
 ## Keymaps
 
 All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disable.
@@ -94,7 +112,8 @@ All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disa
 | Key | Action |
 |-----|--------|
 | `<leader>tt` | Toggle checkbox |
-| `<leader>taf` | Add feature |
+| `<leader>taf` | Add feature (own file) |
+| `<leader>taF` | Add feature (inline) |
 | `<leader>tat` | Add task |
 | `<leader>tas` | Add subtask |
 | `<leader>trf` | Remove feature |
@@ -124,7 +143,8 @@ All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disa
 | `<leader>tk` | Kick (move) FTS item to kicked file |
 | `<leader>tR` | Renumber FTS tokens in place |
 | `<C-t>` | Open spec file |
-| `<M-S-b>` | Add or change to feature (normal/insert) |
+| `<M-S-b>` | Add feature in its own file (normal/insert) |
+| `<C-M-S-b>` | Add or change to inline feature (normal/insert) |
 | `<M-S-n>` | Add or change to task (normal/insert) |
 | `<M-S-m>` | Add or change to subtask (normal/insert) |
 
@@ -133,7 +153,8 @@ All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disa
 | Command | Description |
 |---------|-------------|
 | `TaskToggleCheckbox` | Toggle task/subtask checkbox on the current line |
-| `TaskAddFeature` | Prompt for a name and insert a new feature at the cursor line |
+| `TaskAddFeature` | Prompt for a name, add the feature with a reference line, create `<features_dir>/<N>-<slug>.md` and open it |
+| `TaskAddInlineFeature` | Prompt for a name and insert a new inline feature at the cursor line |
 | `TaskAddTask` | Prompt for a name and insert a new task under the feature at the cursor |
 | `TaskAddSubtask` | Prompt for a name and insert a new subtask under the task at the cursor |
 | `TaskRemoveFeature` | Remove the feature under the cursor and all its tasks/subtasks |
