@@ -7,6 +7,8 @@ local M = {}
 
 ---Eject a feature by stripping the feature token, leaving plain heading text.
 ---All tasks/subtasks under this feature are also ejected (their tokens stripped).
+---A file-backed feature has its file's contents inlined in place of the link
+---line (then ejected like the rest) and the feature file is deleted.
 ---Features below are renumbered (pushed up).
 ---@param bufnr integer
 ---@param lnum integer  line number of the feature header
@@ -17,6 +19,14 @@ function M.eject_feature(bufnr, lnum)
 		return false
 	end
 	local fn = token.fn
+
+	local ff = require("task-manager.feature_file")
+	local entry = ff.entry_at_header(bufnr, lnum)
+	if entry and entry.path then
+		local body = ff.renumber_lines(ff.read_body(entry.path), fn)
+		vim.api.nvim_buf_set_lines(bufnr, entry.link_lnum - 1, entry.link_lnum, false, body)
+		ff.delete_file(entry.path, true)
+	end
 
 	-- Extract the feature name from the current line
 	local line = utils.get_line(bufnr, lnum)

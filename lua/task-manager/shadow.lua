@@ -1,5 +1,4 @@
-local parser = require("task-manager.parser")
-local utils = require("task-manager.utils")
+local ff = require("task-manager.feature_file")
 
 local M = {}
 
@@ -10,26 +9,27 @@ local ns = vim.api.nvim_create_namespace("task-manager_shadow")
 function M.refresh(bufnr)
 	vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)
 
-	local index = parser.build_index(bufnr)
+	local entries = ff.aggregate(bufnr)
 
-	-- Count total and complete tasks per feature number
+	-- Count total and complete tasks per feature number (including tasks in
+	-- referenced feature files)
 	local totals = {}
 	local complete = {}
-	for _, token in ipairs(index) do
+	for _, en in ipairs(entries) do
+		local token = en.token
 		if token.type == "task" then
 			local fn = token.fn
 			totals[fn] = (totals[fn] or 0) + 1
-			-- Check if the raw line has [x]
-			local line = utils.get_line(bufnr, token.lnum)
-			if line:find("%[x%]") then
+			if en.line:find("%[x%]") then
 				complete[fn] = (complete[fn] or 0) + 1
 			end
 		end
 	end
 
 	-- Place virtual text on each feature line
-	for _, token in ipairs(index) do
-		if token.type == "feature" then
+	for _, en in ipairs(entries) do
+		local token = en.token
+		if token.type == "feature" and not en.path then
 			local fn = token.fn
 			local total = totals[fn] or 0
 			local done = complete[fn] or 0

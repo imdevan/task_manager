@@ -123,6 +123,18 @@ function M.setup(opts)
     require("task-manager.change").changeTo_subtask_cursor()
   end, { desc = "Change the current line into a subtask token" })
 
+  vim.api.nvim_create_user_command("TaskChangeToFeatureFile", function()
+    require("task-manager.feature_file").change_to_feature_file_cursor()
+  end, { desc = "Change the current line into a feature backed by a feature file" })
+
+  vim.api.nvim_create_user_command("TaskFeatureToFile", function()
+    require("task-manager.feature_file").to_file_cursor()
+  end, { desc = "Move the inline feature under the cursor into its own feature file" })
+
+  vim.api.nvim_create_user_command("TaskSyncFeatureFiles", function()
+    require("task-manager.feature_file").sync(vim.api.nvim_get_current_buf())
+  end, { desc = "Rename feature files to match the current feature numbers and names" })
+
   vim.api.nvim_create_user_command("TaskAddOrChange", function(opts)
     local kind = opts.args
     if kind and kind ~= "" then
@@ -133,7 +145,7 @@ function M.setup(opts)
   end, {
     nargs = "?",
     complete = function() return require("task-manager.add_or_change").kinds end,
-    desc = "Add a feature/task/subtask on a blank line, or change the current line into one",
+    desc = "Add a feature/task/subtask/feature_file on a blank line, or change the current line into one",
   })
 
   vim.api.nvim_create_user_command("TaskShadowAttach", function()
@@ -190,6 +202,8 @@ function M.setup(opts)
     map("<leader>tcf", "TaskChangeToFeature", "Change to feature")
     map("<leader>tct", "TaskChangeToTask", "Change to task")
     map("<leader>tcs", "TaskChangeToSubtask", "Change to subtask")
+    map("<leader>tcF", "TaskChangeToFeatureFile", "Change to feature (file)")
+    map("<leader>tF", "TaskFeatureToFile", "Move feature into its own file")
     map("<leader>ts", "TaskShowRemaining", "Show remaining tasks")
     map("<leader>tk", "TaskKick", "Kick FTS item to kicked file")
     map("<leader>tR", "TaskRenumber", "Renumber FTS in place")
@@ -206,6 +220,18 @@ function M.setup(opts)
     if ok then
       wk.add({ { "<leader>t", group = "task-manager" } })
     end
+  end
+
+  if cfg.feature_files then
+    -- Re-slug / renumber feature files when a spec is saved (e.g. after a
+    -- feature header was renamed by hand).
+    vim.api.nvim_create_autocmd("BufWritePre", {
+      group = vim.api.nvim_create_augroup("task-manager_feature_files", { clear = true }),
+      pattern = "*.md",
+      callback = function(ev)
+        require("task-manager.feature_file").sync(ev.buf)
+      end,
+    })
   end
 
   if cfg.shadow.auto_attach then

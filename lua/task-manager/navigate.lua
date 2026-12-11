@@ -1,5 +1,5 @@
 local utils  = require("task-manager.utils")
-local parser = require("task-manager.parser")
+local ff     = require("task-manager.feature_file")
 
 local M = {}
 
@@ -60,21 +60,25 @@ local function tokens_match(token, target)
   return true
 end
 
----Search for text in buffer lines of a given token type, return first matching lnum or nil
----@param bufnr integer
----@param index table[]
+---Search aggregate entries of a given token type for text, return the first match or nil
+---@param entries table[]  feature_file.aggregate() entries
 ---@param token_type string  "feature", "task", or "subtask"
 ---@param word string  case-insensitive search term
----@return integer|nil
-local function search_text(bufnr, index, token_type, word)
+---@return table|nil
+local function search_text(entries, token_type, word)
   local lower = word:lower()
-  for _, token in ipairs(index) do
-    if token.type == token_type then
-      local line = utils.get_line(bufnr, token.lnum):lower()
-      if line:find(lower, 1, true) then
-        return token.lnum
-      end
+  for _, en in ipairs(entries) do
+    if en.token.type == token_type and en.line:lower():find(lower, 1, true) then
+      return en
     end
+  end
+  return nil
+end
+
+---Find the first aggregate entry matching `target`.
+local function find_token(entries, target)
+  for _, en in ipairs(entries) do
+    if tokens_match(en.token, target) then return en end
   end
   return nil
 end
@@ -82,70 +86,59 @@ end
 ---Go to a specific feature, task, or subtask by number
 ---If the target is not found, try to fall back to the parent (task -> feature, subtask -> task)
 ---If target is non-numeric text, search features, then tasks, then subtasks for the word.
+---Tasks/subtasks inside referenced feature files are searched too; jumping to
+---one opens its feature file.
 ---@param bufnr integer
 ---@param target string  e.g. "3", "3.2", "3.2.1", or a search word
 ---@return boolean  true if found and jumped, false otherwise
 function M.goto_target(bufnr, target)
+  local entries = ff.aggregate(bufnr)
   local parsed = parse_target(target)
   if not parsed then
     -- Text search: features → tasks → subtasks
-    local index = parser.build_index(bufnr)
     for _, token_type in ipairs({ "feature", "task", "subtask" }) do
-      local lnum = search_text(bufnr, index, token_type, target)
-      if lnum then
-        utils.set_cursor_line(lnum)
+      local en = search_text(entries, token_type, target)
+      if en then
+        ff.jump(en)
         return true
       end
     end
     vim.notify(string.format("No match found for '%s'", target), vim.log.levels.WARN)
     return false
   end
-  
-  local index = parser.build_index(bufnr)
-  
-  -- Try to find exact match
-  for _, token in ipairs(index) do
-    if tokens_match(token, parsed) then
-      utils.set_cursor_line(token.lnum)
+
+  local en = find_token(entries, parsed)
+  if en then
+    ff.jump(en)
+    return true
+  end
+
+  -- If not found, try fallback to parent
+  if parsed.type == "subtask" then
+    en = find_token(entries, { type = "task", fn = parsed.fn, tn = parsed.tn })
+    if en then
+      ff.jump(en)
+      vim.notify(string.format("Subtask %d.%d.%d not found, jumped to task %d.%d",
+        parsed.fn, parsed.tn, parsed.sn, parsed.fn, parsed.tn), vim.log.levels.INFO)
+      return true
+    end
+    en = find_token(entries, { type = "feature", fn = parsed.fn })
+    if en then
+      ff.jump(en)
+      vim.notify(string.format("Subtask %d.%d.%d and task %d.%d not found, jumped to feature %d",
+        parsed.fn, parsed.tn, parsed.sn, parsed.fn, parsed.tn, parsed.fn), vim.log.levels.INFO)
+      return true
+    end
+  elseif parsed.type == "task" then
+    en = find_token(entries, { type = "feature", fn = parsed.fn })
+    if en then
+      ff.jump(en)
+      vim.notify(string.format("Task %d.%d not found, jumped to feature %d",
+        parsed.fn, parsed.tn, parsed.fn), vim.log.levels.INFO)
       return true
     end
   end
-  
-  -- If not found, try fallback to parent
-  if parsed.type == "subtask" then
-    -- Fallback: subtask -> task
-    local task_target = { type = "task", fn = parsed.fn, tn = parsed.tn }
-    for _, token in ipairs(index) do
-      if tokens_match(token, task_target) then
-        utils.set_cursor_line(token.lnum)
-        vim.notify(string.format("Subtask %d.%d.%d not found, jumped to task %d.%d", 
-          parsed.fn, parsed.tn, parsed.sn, parsed.fn, parsed.tn), vim.log.levels.INFO)
-        return true
-      end
-    end
-    -- If task not found either, try feature
-    local feature_target = { type = "feature", fn = parsed.fn }
-    for _, token in ipairs(index) do
-      if tokens_match(token, feature_target) then
-        utils.set_cursor_line(token.lnum)
-        vim.notify(string.format("Subtask %d.%d.%d and task %d.%d not found, jumped to feature %d", 
-          parsed.fn, parsed.tn, parsed.sn, parsed.fn, parsed.tn, parsed.fn), vim.log.levels.INFO)
-        return true
-      end
-    end
-  elseif parsed.type == "task" then
-    -- Fallback: task -> feature
-    local feature_target = { type = "feature", fn = parsed.fn }
-    for _, token in ipairs(index) do
-      if tokens_match(token, feature_target) then
-        utils.set_cursor_line(token.lnum)
-        vim.notify(string.format("Task %d.%d not found, jumped to feature %d", 
-          parsed.fn, parsed.tn, parsed.fn), vim.log.levels.INFO)
-        return true
-      end
-    end
-  end
-  
+
   vim.notify(string.format("Target %s not found", target), vim.log.levels.WARN)
   return false
 end
@@ -161,30 +154,36 @@ function M.goto_target_prompt()
   end)
 end
 
----Check if a line contains an incomplete (unchecked) task or subtask
----@param bufnr integer
----@param lnum integer
----@param fenced table  set of fenced line numbers to skip
----@return boolean
-local function is_incomplete(bufnr, lnum, fenced)
-  if fenced[lnum] then return false end
-  local line = utils.get_line(bufnr, lnum)
-  local token = parser.parse_line(line)
-  if not token or token.type == "feature" then return false end
-  return line:match("%[ %]") ~= nil
+local function is_incomplete(en)
+  return en.token.type ~= "feature" and en.line:match("%[ %]") ~= nil
 end
 
----Check if a line contains a complete (checked) task or subtask
----@param bufnr integer
----@param lnum integer
----@param fenced table  set of fenced line numbers to skip
+local function is_complete(en)
+  return en.token.type ~= "feature" and en.line:match("%[x%]") ~= nil
+end
+
+---Jump to the next (dir=1) or previous (dir=-1) aggregate entry satisfying
+---`pred`, relative to `start_line` (exclusive), optionally wrapping.
+---Entries in referenced feature files sit just after their link line.
 ---@return boolean
-local function is_complete(bufnr, lnum, fenced)
-  if fenced[lnum] then return false end
-  local line = utils.get_line(bufnr, lnum)
-  local token = parser.parse_line(line)
-  if not token or token.type == "feature" then return false end
-  return line:match("%[x%]") ~= nil
+local function step(bufnr, start_line, wrap, dir, pred)
+  local list = {}
+  for _, en in ipairs(ff.aggregate(bufnr)) do
+    if pred(en) then list[#list + 1] = en end
+  end
+  if #list == 0 then return false end
+  if dir > 0 then
+    for _, en in ipairs(list) do
+      if en.pos > start_line then ff.jump(en); return true end
+    end
+    if wrap then ff.jump(list[1]); return true end
+  else
+    for i = #list, 1, -1 do
+      if list[i].pos < start_line then ff.jump(list[i]); return true end
+    end
+    if wrap then ff.jump(list[#list]); return true end
+  end
+  return false
 end
 
 ---Go to the next incomplete (unchecked) task or subtask
@@ -193,23 +192,7 @@ end
 ---@param wrap boolean  whether to wrap around to the beginning
 ---@return boolean  true if found and jumped, false otherwise
 function M.goto_next_incomplete(bufnr, start_line, wrap)
-  local total_lines = utils.line_count(bufnr)
-  local fenced = parser.fenced_lines(bufnr)
-  for lnum = start_line + 1, total_lines do
-    if is_incomplete(bufnr, lnum, fenced) then
-      utils.set_cursor_line(lnum)
-      return true
-    end
-  end
-  if wrap then
-    for lnum = 1, start_line do
-      if is_incomplete(bufnr, lnum, fenced) then
-        utils.set_cursor_line(lnum)
-        return true
-      end
-    end
-  end
-  return false
+  return step(bufnr, start_line, wrap, 1, is_incomplete)
 end
 
 ---Go to the previous incomplete (unchecked) task or subtask
@@ -218,41 +201,19 @@ end
 ---@param wrap boolean  whether to wrap around to the end
 ---@return boolean  true if found and jumped, false otherwise
 function M.goto_prev_incomplete(bufnr, start_line, wrap)
-  local fenced = parser.fenced_lines(bufnr)
-  for lnum = start_line - 1, 1, -1 do
-    if is_incomplete(bufnr, lnum, fenced) then
-      utils.set_cursor_line(lnum)
-      return true
-    end
-  end
-  if wrap then
-    local total_lines = utils.line_count(bufnr)
-    for lnum = total_lines, start_line, -1 do
-      if is_incomplete(bufnr, lnum, fenced) then
-        utils.set_cursor_line(lnum)
-        return true
-      end
-    end
-  end
-  return false
+  return step(bufnr, start_line, wrap, -1, is_incomplete)
 end
 
 ---Go to the next incomplete entry from the cursor position (with wrapping)
 function M.goto_next_incomplete_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local cursor_line = utils.cursor_line()
-  
-  if not M.goto_next_incomplete(bufnr, cursor_line, true) then
+  if not M.goto_next_incomplete(vim.api.nvim_get_current_buf(), utils.cursor_line(), true) then
     vim.notify("No incomplete tasks found", vim.log.levels.INFO)
   end
 end
 
 ---Go to the previous incomplete entry from the cursor position (with wrapping)
 function M.goto_prev_incomplete_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local cursor_line = utils.cursor_line()
-  
-  if not M.goto_prev_incomplete(bufnr, cursor_line, true) then
+  if not M.goto_prev_incomplete(vim.api.nvim_get_current_buf(), utils.cursor_line(), true) then
     vim.notify("No incomplete tasks found", vim.log.levels.INFO)
   end
 end
@@ -263,23 +224,7 @@ end
 ---@param wrap boolean  whether to wrap around to the beginning
 ---@return boolean  true if found and jumped, false otherwise
 function M.goto_next_complete(bufnr, start_line, wrap)
-  local total_lines = utils.line_count(bufnr)
-  local fenced = parser.fenced_lines(bufnr)
-  for lnum = start_line + 1, total_lines do
-    if is_complete(bufnr, lnum, fenced) then
-      utils.set_cursor_line(lnum)
-      return true
-    end
-  end
-  if wrap then
-    for lnum = 1, start_line do
-      if is_complete(bufnr, lnum, fenced) then
-        utils.set_cursor_line(lnum)
-        return true
-      end
-    end
-  end
-  return false
+  return step(bufnr, start_line, wrap, 1, is_complete)
 end
 
 ---Go to the previous complete (checked) task or subtask
@@ -288,41 +233,19 @@ end
 ---@param wrap boolean  whether to wrap around to the end
 ---@return boolean  true if found and jumped, false otherwise
 function M.goto_prev_complete(bufnr, start_line, wrap)
-  local fenced = parser.fenced_lines(bufnr)
-  for lnum = start_line - 1, 1, -1 do
-    if is_complete(bufnr, lnum, fenced) then
-      utils.set_cursor_line(lnum)
-      return true
-    end
-  end
-  if wrap then
-    local total_lines = utils.line_count(bufnr)
-    for lnum = total_lines, start_line, -1 do
-      if is_complete(bufnr, lnum, fenced) then
-        utils.set_cursor_line(lnum)
-        return true
-      end
-    end
-  end
-  return false
+  return step(bufnr, start_line, wrap, -1, is_complete)
 end
 
 ---Go to the next complete entry from the cursor position (with wrapping)
 function M.goto_next_complete_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local cursor_line = utils.cursor_line()
-  
-  if not M.goto_next_complete(bufnr, cursor_line, true) then
+  if not M.goto_next_complete(vim.api.nvim_get_current_buf(), utils.cursor_line(), true) then
     vim.notify("No complete tasks found", vim.log.levels.INFO)
   end
 end
 
 ---Go to the previous complete entry from the cursor position (with wrapping)
 function M.goto_prev_complete_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local cursor_line = utils.cursor_line()
-  
-  if not M.goto_prev_complete(bufnr, cursor_line, true) then
+  if not M.goto_prev_complete(vim.api.nvim_get_current_buf(), utils.cursor_line(), true) then
     vim.notify("No complete tasks found", vim.log.levels.INFO)
   end
 end

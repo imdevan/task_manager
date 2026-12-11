@@ -102,8 +102,24 @@ reference line beneath the feature header in the spec:
 
 Whenever features are renumbered (add, remove, move, sort, renumber), the referenced files are renamed
 to match and the feature numbers inside them are rewritten. Files with unsaved changes in an open
-buffer, or whose new name is already taken, are skipped with a warning. Set `feature_files = false`
-to make `TaskAddFeature` behave like `TaskAddInlineFeature`.
+buffer, or whose new name is already taken, are skipped with a warning. Renaming a feature header
+re-slugs its file (and the header inside it) the next time the spec is saved, or on
+`TaskSyncFeatureFiles`. Set `feature_files = false` to make `TaskAddFeature` behave like
+`TaskAddInlineFeature` (and to disable the sync-on-save autocmd).
+
+Other commands understand file-backed features:
+
+- `TaskAddFeature` run from inside a feature file adds the new feature to the spec file (right after
+  the current feature) rather than to the feature file.
+- `TaskAddTask` / `TaskAddSubtask` with the cursor on a file-backed feature's header or link line
+  open its feature file and append the task / subtask there.
+- `TaskRemoveFeature` deletes the feature file (aborts if the file has unsaved changes).
+- `TaskKick` on a file-backed feature writes the file's contents to the kicked file and deletes it.
+- `TaskEjectFeature` inlines the file's contents (as plain text) in place of the link and deletes it.
+- `TaskFeatureToFile` moves an existing inline feature into its own feature file;
+  `TaskChangeToFeatureFile` / `TaskAddOrChange feature_file` change a line into a file-backed feature.
+- `TaskGoto`, next/prev (in)complete, `TaskShowRemaining`, the statusline and shadow counts include the
+  tasks inside referenced feature files; jumping to one opens its file.
 
 ## Keymaps
 
@@ -139,6 +155,8 @@ All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disa
 | `<leader>tcf` | Change current line to feature |
 | `<leader>tct` | Change current line to task |
 | `<leader>tcs` | Change current line to subtask |
+| `<leader>tcF` | Change current line to feature (own file) |
+| `<leader>tF` | Move inline feature into its own file |
 | `<leader>ts` | Show remaining (incomplete) tasks |
 | `<leader>tk` | Kick (move) FTS item to kicked file |
 | `<leader>tR` | Renumber FTS tokens in place |
@@ -180,7 +198,10 @@ All keymaps are prefixed with `<leader>t`. Set `keymaps.enabled = false` to disa
 | `TaskChangeToFeature` | Change the current line into a feature token |
 | `TaskChangeToTask` | Change the current line into a task token (converts a feature to a task of the preceding feature if needed) |
 | `TaskChangeToSubtask` | Change the current line into a subtask token |
-| `TaskAddOrChange [feature\|task\|subtask]` | On a blank line, add a new feature/task/subtask; otherwise change the current line into one (prompts for the kind if omitted) |
+| `TaskChangeToFeatureFile` | Change the current line into a feature backed by its own file (converts an inline feature) |
+| `TaskFeatureToFile` | Move the inline feature under the cursor into `<features_dir>/<N>-<slug>.md` |
+| `TaskSyncFeatureFiles` | Rename feature files to match current feature numbers and header names |
+| `TaskAddOrChange [feature\|task\|subtask\|feature_file]` | On a blank line, add a new feature/task/subtask; otherwise change the current line into one (prompts for the kind if omitted) |
 | `TaskShadowAttach` | Attach shadow virtual text (completion counts) to the current buffer |
 | `TaskShowRemaining` | Show only remaining (incomplete) tasks in a scratch buffer — press `<cr>`/`i`/`e` to jump to a task, `q` to return |
 | `TaskKick` | Move the FTS item under the cursor to the kicked file (copies it with its parent feature context, then removes it from the current buffer) |

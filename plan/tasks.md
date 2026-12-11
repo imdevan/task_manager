@@ -86,13 +86,14 @@ moving a feature may now change the name of files and propagate through the feat
   - [x] 3.5.1 `add_feature` detects when the buffer lives in `<plan>/<features_dir>/` and uses the plan dir as base (also works for nested `features_dir` like `docs/features`)
   - [x] 3.5.2 link line inserted into the feature file is relative to it (`[N-slug.md](N-slug.md)`)
   - [x] 3.5.3 tests in `tests/feature_file_spec.lua`
-- [ ] 3.6 refactor remaining commands to the feature-file paradigm
-  - [ ] 3.6.1 TaskRemoveFeature deletes (or archives) the referenced feature file (currently left orphaned)
-  - [ ] 3.6.2 TaskKick of a file-backed feature moves/copies its file contents to kicked
-  - [ ] 3.6.3 TaskEjectFeature on a file-backed feature: decide whether to inline file contents
-  - [ ] 3.6.4 TaskChangeToFeature / AddOrChange feature optionally create a feature file
-  - [ ] 3.6.5 TaskAddTask / TaskAddSubtask from tasks.md add into the referenced feature file
-  - [ ] 3.6.6 renaming a feature header re-slugs its file name (currently only the number is synced)
-  - [ ] 3.6.7 navigation / show remaining / statusline aggregate tasks across feature files
-  - [ ] 3.6.8 TaskAddFeature invoked from inside a feature file targets the spec file
-  - [ ] 3.6.9 command to convert an existing inline feature into a feature file
+- [x] 3.6 refactor remaining commands to the feature-file paradigm
+  - [x] 3.6.1 TaskRemoveFeature deletes the referenced feature file (aborts with a warning if its buffer has unsaved changes)
+  - [x] 3.6.2 TaskKick of a file-backed feature writes the file's contents to kicked (in place of the link) and deletes the file
+  - [x] 3.6.3 TaskEjectFeature on a file-backed feature inlines the file contents (renumbered, then ejected to plain text) and deletes the file
+  - [x] 3.6.4 `TaskChangeToFeatureFile` / `TaskAddOrChange feature_file` (`<leader>tcF`) change a line into a feature with a header-only file; an existing inline feature is converted
+  - [x] 3.6.5 TaskAddTask / TaskAddSubtask on a file-backed feature's header/link line open the feature file and append there
+  - [x] 3.6.6 renaming a feature header re-slugs its file (and the header inside it) on sync; sync runs on `BufWritePre` for `*.md` and via `TaskSyncFeatureFiles`
+  - [x] 3.6.7 TaskGoto, next/prev (in)complete, TaskShowRemaining, statusline and shadow counts aggregate tasks from feature files (`feature_file.aggregate`); jumps open the file
+  - [x] 3.6.8 TaskAddFeature invoked from inside a feature file adds the feature to the spec file (after the current feature) and saves it; supersedes 3.5.2
+  - [x] 3.6.9 `TaskFeatureToFile` (`<leader>tF`) moves an existing inline feature's body into its own feature file
+  - [x] 3.6.10 tests in `tests/feature_file_spec.lua`; README documented

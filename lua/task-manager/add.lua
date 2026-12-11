@@ -205,13 +205,19 @@ end
 
 ---Prompt for a task name then insert after the last subtask/note of the current task.
 ---When the cursor is on a blank line, the task replaces that blank line and a new
----blank line is inserted below it.
+---blank line is inserted below it.  When the cursor is on a file-backed feature
+---(its header / link line), the task is appended to the feature file instead.
 function M.add_task_cursor()
   local bufnr     = vim.api.nvim_get_current_buf()
   local lnum      = utils.cursor_line()
   local on_blank  = not utils.get_line(bufnr, lnum):match("%S")
+  local ff_path   = require("task-manager.feature_file").redirect_path(bufnr, lnum)
   vim.ui.input({ prompt = "Task name: " }, function(name)
     if not name or name == "" then return end
+    if ff_path then
+      require("task-manager.feature_file").add_to_file(ff_path, "task", name)
+      return
+    end
     local target
     if on_blank then
       -- Remove the blank line so add_task inserts at that position
@@ -308,11 +314,18 @@ local function find_subtask_insert_point(bufnr, lnum)
 end
 
 ---Prompt for a subtask name then insert on the line below the cursor.
+---When the cursor is on a file-backed feature (its header / link line), the
+---subtask is appended under the last task of the feature file instead.
 function M.add_subtask_cursor()
-  local bufnr = vim.api.nvim_get_current_buf()
-  local lnum  = utils.cursor_line()
+  local bufnr   = vim.api.nvim_get_current_buf()
+  local lnum    = utils.cursor_line()
+  local ff_path = require("task-manager.feature_file").redirect_path(bufnr, lnum)
   vim.ui.input({ prompt = "Subtask name: " }, function(name)
     if not name or name == "" then return end
+    if ff_path then
+      require("task-manager.feature_file").add_to_file(ff_path, "subtask", name)
+      return
+    end
     local insert_at = M.add_subtask(bufnr, find_subtask_insert_point(bufnr, lnum) + 1, name)
     if insert_at then
       vim.api.nvim_win_set_cursor(0, { insert_at, 0 })

@@ -193,11 +193,20 @@ function M.kick(bufnr, lnum)
 
   if token.type == "feature" then
     local block = collect_feature_block(bufnr, item_lnum)
+    -- File-backed feature: splice the file's contents in place of its link.
+    local ff    = require("task-manager.feature_file")
+    local entry = ff.entry_at_header(bufnr, item_lnum)
+    if entry and entry.path then
+      local idx = entry.link_lnum - item_lnum + 1
+      local body = ff.renumber_lines(ff.read_body(entry.path), token.fn)
+      table.remove(block, idx)
+      for i = #body, 1, -1 do table.insert(block, idx, body[i]) end
+    end
     -- Append blank separator + block
     if #file_lines > 0 then file_lines[#file_lines + 1] = "" end
     for _, l in ipairs(block) do file_lines[#file_lines + 1] = l end
     write_file(path, file_lines)
-    remove.remove_feature(bufnr, item_lnum)
+    remove.remove_feature(bufnr, item_lnum, { force = true })
 
   elseif token.type == "task" then
     local block, _ = collect_task_block(bufnr, item_lnum)

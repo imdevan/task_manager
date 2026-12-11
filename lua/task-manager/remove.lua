@@ -5,14 +5,22 @@ local renumber = require("task-manager.renumber")
 local M = {}
 
 ---Remove the feature at `lnum` along with all its tasks and subtasks, then
----push-up the features below.
+---push-up the features below.  A referenced feature file is deleted too; if
+---that file has unsaved changes the removal is aborted (unless `opts.force`).
 ---@param bufnr integer
 ---@param lnum  integer  1-indexed line of the feature header
----@return boolean  false if the line is not a feature
-function M.remove_feature(bufnr, lnum)
+---@param opts? { force?: boolean }
+---@return boolean  false if the line is not a feature (or removal was aborted)
+function M.remove_feature(bufnr, lnum, opts)
   local token = parser.parse_line(utils.get_line(bufnr, lnum))
   if not token or token.type ~= "feature" then return false end
   local fn = token.fn
+
+  local entry = require("task-manager.feature_file").entry_at_header(bufnr, lnum)
+  if entry and entry.path
+    and not require("task-manager.feature_file").delete_file(entry.path, opts and opts.force) then
+    return false
+  end
 
   -- Collect all lines belonging to this feature (header + its tasks/subtasks).
   -- A line belongs to the feature if it has no fts token OR its fts token has

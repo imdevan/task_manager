@@ -1,5 +1,6 @@
 local utils  = require("task-manager.utils")
 local parser = require("task-manager.parser")
+local ff     = require("task-manager.feature_file")
 
 local M = {}
 
@@ -7,25 +8,26 @@ local M = {}
 local _scratch = {}
 
 ---Collect lines to show: incomplete tasks/subtasks and their parent features.
----Returns lines and a map from scratch line number (1-indexed) to source line number.
+---Tasks in referenced feature files are included (shown under their feature).
+---Returns lines and a map from scratch line number (1-indexed) to the
+---feature_file.aggregate() entry it came from.
 ---@param bufnr integer
 ---@return string[], table
 local function visible_lines(bufnr)
-  local index = parser.build_index(bufnr)
+  local entries = ff.aggregate(bufnr)
 
   -- Determine which feature numbers have at least one incomplete task/subtask.
   local feature_needed = {}
   local task_needed    = {}  -- [fn..","..tn] = true
 
-  for _, tok in ipairs(index) do
+  for _, en in ipairs(entries) do
+    local tok = en.token
     if tok.type == "task" then
-      local line = utils.get_line(bufnr, tok.lnum)
-      if line:match("%[ %]") then
+      if en.line:match("%[ %]") then
         feature_needed[tok.fn] = true
       end
     elseif tok.type == "subtask" then
-      local line = utils.get_line(bufnr, tok.lnum)
-      if line:match("%[ %]") then
+      if en.line:match("%[ %]") then
         feature_needed[tok.fn] = true
         task_needed[tok.fn .. "," .. tok.tn] = true
       end
@@ -33,10 +35,10 @@ local function visible_lines(bufnr)
   end
 
   local lines    = {}
-  local line_map = {}  -- scratch lnum -> source lnum
+  local line_map = {}  -- scratch lnum -> aggregate entry
 
-  for _, tok in ipairs(index) do
-    local line = utils.get_line(bufnr, tok.lnum)
+  for _, en in ipairs(entries) do
+    local tok, line = en.token, en.line
     local include = false
     if tok.type == "feature" then
       include = feature_needed[tok.fn]
@@ -48,7 +50,7 @@ local function visible_lines(bufnr)
     end
     if include then
       lines[#lines + 1]    = line
-      line_map[#lines]     = tok.lnum
+      line_map[#lines]     = en
     end
   end
 
@@ -74,11 +76,9 @@ function M.show_remaining(bufnr)
 
   local function jump()
     local scratch_lnum = vim.api.nvim_win_get_cursor(0)[1]
-    local src_lnum     = line_map[scratch_lnum]
+    local en           = line_map[scratch_lnum]
     M.show_all(bufnr)
-    if src_lnum then
-      vim.api.nvim_win_set_cursor(0, { src_lnum, 0 })
-    end
+    if en then ff.jump(en) end
   end
 
   local opts = { buffer = scratch, nowait = true }

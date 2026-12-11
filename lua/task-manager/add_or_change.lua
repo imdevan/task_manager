@@ -4,8 +4,9 @@ local change = require("task-manager.change")
 
 local M = {}
 
----Valid fts kinds accepted by add_or_change.
-M.kinds = { "feature", "task", "subtask" }
+---Valid fts kinds accepted by add_or_change.  "feature_file" adds a
+---file-backed feature, or changes the line into one (creating its file).
+M.kinds = { "feature", "task", "subtask", "feature_file" }
 
 ---Decide whether the line at `lnum` should be added to or changed.
 ---A blank line gets a new fts added; a line with any text (plain or fts) is changed.
@@ -18,14 +19,21 @@ end
 
 ---Add a new `kind` if the cursor line is blank, otherwise change the cursor
 ---line into a `kind`.
----@param kind "feature"|"task"|"subtask"
+---@param kind "feature"|"task"|"subtask"|"feature_file"
 function M.add_or_change_cursor(kind)
   if not vim.tbl_contains(M.kinds, kind) then
     vim.notify("task-manager: unknown kind '" .. tostring(kind) .. "'", vim.log.levels.ERROR)
     return
   end
   local bufnr = vim.api.nvim_get_current_buf()
-  if M.action(bufnr, utils.cursor_line()) == "add" then
+  if kind == "feature_file" then
+    local ff = require("task-manager.feature_file")
+    if M.action(bufnr, utils.cursor_line()) == "add" then
+      ff.add_feature_cursor()
+    else
+      ff.change_to_feature_file_cursor()
+    end
+  elseif M.action(bufnr, utils.cursor_line()) == "add" then
     add["add_" .. kind .. "_cursor"]()
   else
     change["changeTo_" .. kind .. "_cursor"]()
